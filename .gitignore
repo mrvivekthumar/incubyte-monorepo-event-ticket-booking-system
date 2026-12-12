@@ -4,7 +4,8 @@ backend/node_modules/
 node_modules/
 
 # Environment variables
-.env*
+.env
+.env.test
 .env.local
 .env.*.local
 
