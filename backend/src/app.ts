@@ -1,5 +1,6 @@
 import express from 'express';
 import type { DatabaseChecker } from './health/databaseChecker.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createHealthRouter } from './routes/health.js';
 
 export interface CreateAppOptions {
@@ -11,6 +12,9 @@ export function createApp(options: CreateAppOptions) {
 
   app.use(express.json());
   app.use('/api/health', createHealthRouter(options.databaseChecker));
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
