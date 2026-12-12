@@ -1,0 +1,5 @@
+<Phase-N> : (type) short message
+
+# Types: feat | fix | test | refactor | docs | chore | build | ci | style
+# If AI helped, leave two blank lines, then add:
+# Co-authored-by: AI Tool Name <AI@users.noreply.github.com>
