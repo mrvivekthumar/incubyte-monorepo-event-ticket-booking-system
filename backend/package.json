@@ -16,7 +16,11 @@
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "dotenv -e .env -- prisma migrate dev",
+    "prisma:migrate:deploy": "dotenv -e .env -- prisma migrate deploy",
+    "prisma:migrate:test": "dotenv -e .env.test -- prisma migrate deploy"
   },
   "keywords": [],
   "author": "",
@@ -33,6 +37,7 @@
     "@types/node": "^22.20.8",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "dotenv-cli": "^11.1.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.2",
