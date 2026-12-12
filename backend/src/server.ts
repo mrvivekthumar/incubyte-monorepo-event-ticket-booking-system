@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
 import { createApp } from './app.js';
 import { loadConfig } from './config/env.js';
+import { createPrismaDatabaseChecker } from './health/databaseChecker.js';
+import { disconnectPrisma, getPrismaClient } from './lib/prisma.js';
 
 dotenv.config();
 
@@ -12,8 +14,42 @@ try {
   process.exit(1);
 }
 
-const app = createApp();
+const databaseChecker = createPrismaDatabaseChecker(getPrismaClient());
+const app = createApp({ databaseChecker });
 
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`Server listening on port ${config.port}`);
+});
+
+let isShuttingDown = false;
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  if (isShuttingDown) {
+    return;
+  }
+  isShuttingDown = true;
+
+  console.log(`Received ${signal}. Shutting down gracefully...`);
+
+  server.close(async (serverError) => {
+    try {
+      await disconnectPrisma();
+      if (serverError) {
+        console.error('Error closing HTTP server:', serverError);
+        process.exit(1);
+      }
+      process.exit(0);
+    } catch (error) {
+      console.error('Error during shutdown:', error);
+      process.exit(1);
+    }
+  });
+}
+
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
 });

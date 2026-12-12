@@ -1,11 +1,16 @@
 import express from 'express';
+import type { DatabaseChecker } from './health/databaseChecker.js';
+import { createHealthRouter } from './routes/health.js';
 
-export function createApp() {
+export interface CreateAppOptions {
+  databaseChecker: DatabaseChecker;
+}
+
+export function createApp(options: CreateAppOptions) {
   const app = express();
 
   app.use(express.json());
-
-  app.get('/api/health', (_req, res) => res.status(200).json({ status: 'ok' }));
+  app.use('/api/health', createHealthRouter(options.databaseChecker));
 
   return app;
 }
