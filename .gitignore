@@ -22,3 +22,6 @@ coverage/
 
 # Submission bundle (never commit a bundle inside itself)
 *.bundle
+
+# Local context packs
+repomix-output.xml
