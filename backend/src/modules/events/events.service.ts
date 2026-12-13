@@ -2,7 +2,7 @@ import type { Event } from '@prisma/client';
 import { AppError } from '../../errors/AppError.js';
 import type { Clock } from '../../lib/clock.js';
 import type { EventRepository } from './events.repository.js';
-import type { CreateEventInput } from './events.schemas.js';
+import type { CreateEventInput, SearchEventsInput } from './events.schemas.js';
 
 export interface EventService {
   createEvent(input: CreateEventInput): Promise<Event>;
@@ -10,6 +10,7 @@ export interface EventService {
   updateEvent(id: string, input: CreateEventInput): Promise<Event>;
   deleteEvent(id: string): Promise<void>;
   addSeats(id: string, seats: number): Promise<Event>;
+  searchEvents(filters: SearchEventsInput): Promise<Event[]>;
 }
 
 export function createEventService(eventRepo: EventRepository, clock: Clock): EventService {
@@ -57,6 +58,10 @@ export function createEventService(eventRepo: EventRepository, clock: Clock): Ev
 
     async addSeats(id: string, seats: number): Promise<Event> {
       return eventRepo.incrementSeats(id, seats);
+    },
+
+    async searchEvents(filters: SearchEventsInput): Promise<Event[]> {
+      return eventRepo.search(filters);
     },
   };
 }

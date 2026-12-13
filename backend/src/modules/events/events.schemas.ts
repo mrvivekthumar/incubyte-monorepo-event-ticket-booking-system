@@ -41,5 +41,79 @@ export const addSeatsSchema = z.object({
     .min(1, 'seats must be a whole number of at least 1'),
 });
 
+const optionalTrimmedString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().trim().min(1).optional(),
+);
+
+function optionalQueryDate(bound: 'start' | 'end') {
+  return z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .union([z.string().datetime({ offset: true }), z.string().date()])
+      .transform((value) => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+          return new Date(bound === 'start' ? `${value}T00:00:00.000Z` : `${value}T23:59:59.999Z`);
+        }
+        return new Date(value);
+      })
+      .optional(),
+  );
+}
+
+const optionalNonNegativeIntQuery = z.preprocess(
+  (value) => {
+    if (value === undefined || (typeof value === 'string' && value.trim() === '')) {
+      return undefined;
+    }
+    return typeof value === 'string' ? Number(value) : value;
+  },
+  z
+    .number({ invalid_type_error: 'Price filter must be a non-negative integer' })
+    .int('Price filter must be a whole integer')
+    .min(0, 'Price filter must be at least 0')
+    .optional(),
+);
+
+export const searchEventsQuerySchema = z
+  .object({
+    name: optionalTrimmedString,
+    venue: optionalTrimmedString,
+    category: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z
+        .enum(EVENT_CATEGORIES, {
+          errorMap: () => ({ message: 'Category must be concert, conference, sports, or theatre' }),
+        })
+        .optional(),
+    ),
+    from: optionalQueryDate('start'),
+    to: optionalQueryDate('end'),
+    minPrice: optionalNonNegativeIntQuery,
+    maxPrice: optionalNonNegativeIntQuery,
+  })
+  .superRefine((data, ctx) => {
+    if (data.from && data.to && data.from > data.to) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['from'],
+        message: 'from date must not be after to date',
+      });
+    }
+    if (
+      data.minPrice !== undefined &&
+      data.maxPrice !== undefined &&
+      data.minPrice > data.maxPrice
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['minPrice'],
+        message: 'minPrice must not exceed maxPrice',
+      });
+    }
+  });
+
+export type SearchEventsInput = z.infer<typeof searchEventsQuerySchema>;
+
 export type CreateEventInput = z.infer<typeof eventBodySchema>;
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
