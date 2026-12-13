@@ -1,9 +1,9 @@
 import type { Role, User } from '@prisma/client';
 import { AppError } from '../../errors/AppError.js';
-import { hashPassword } from '../../lib/password.js';
+import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { signAuthToken } from '../../lib/token.js';
 import type { UserRepository } from './auth.repository.js';
-import type { RegisterInput } from './auth.schemas.js';
+import type { LoginInput, RegisterInput } from './auth.schemas.js';
 
 export interface PublicUser {
   id: string;
@@ -19,6 +19,7 @@ export interface AuthResult {
 
 export interface AuthService {
   register(input: RegisterInput): Promise<AuthResult>;
+  login(input: LoginInput): Promise<AuthResult>;
 }
 
 function toPublicUser(user: User): PublicUser {
@@ -50,6 +51,20 @@ export function createAuthService(userRepo: UserRepository, jwtSecret: string): 
         passwordHash,
         role: 'USER',
       });
+
+      return buildAuthResult(user, jwtSecret);
+    },
+
+    async login(input: LoginInput): Promise<AuthResult> {
+      const user = await userRepo.findByEmail(input.email);
+      if (!user) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
+
+      const valid = await verifyPassword(input.password, user.passwordHash);
+      if (!valid) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
 
       return buildAuthResult(user, jwtSecret);
     },
