@@ -1,7 +1,7 @@
 import type { Role } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../errors/AppError.js';
-import { verifyAuthToken } from '../lib/token.js';
+import { verifyAuthToken, type AuthTokenPayload } from '../lib/token.js';
 
 export function authenticate(jwtSecret: string) {
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -40,4 +40,11 @@ export function requireRole(...roles: Role[]) {
 
     next();
   };
+}
+
+export function requireAuthUser(req: Request): AuthTokenPayload {
+  if (!req.user) {
+    throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+  }
+  return req.user;
 }

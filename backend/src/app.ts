@@ -10,6 +10,7 @@ export interface CreateAppOptions {
   clock?: Clock;
   authRouter?: Router;
   eventsRouter?: Router;
+  bookingsRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions) {
@@ -24,6 +25,10 @@ export function createApp(options: CreateAppOptions) {
 
   if (options.eventsRouter) {
     app.use('/api/events', options.eventsRouter);
+  }
+
+  if (options.bookingsRouter) {
+    app.use('/api/bookings', options.bookingsRouter);
   }
 
   app.use(notFoundHandler);
