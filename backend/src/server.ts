@@ -1,9 +1,8 @@
 import dotenv from 'dotenv';
-import { systemClock } from './lib/clock.js';
+import { createAppWithDependencies } from './composition.js';
 import { loadConfig } from './config/env.js';
-import { createPrismaDatabaseChecker } from './health/databaseChecker.js';
+import { systemClock } from './lib/clock.js';
 import { disconnectPrisma, getPrismaClient } from './lib/prisma.js';
-import { createApp } from './app.js';
 
 dotenv.config();
 
@@ -15,8 +14,11 @@ try {
   process.exit(1);
 }
 
-const databaseChecker = createPrismaDatabaseChecker(getPrismaClient());
-const app = createApp({ databaseChecker, clock: systemClock });
+const app = createAppWithDependencies({
+  prisma: getPrismaClient(),
+  jwtSecret: config.jwtSecret,
+  clock: systemClock,
+});
 
 const server = app.listen(config.port, () => {
   console.log(`Server listening on port ${config.port}`);

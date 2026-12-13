@@ -1,4 +1,5 @@
 import express from 'express';
+import type { Router } from 'express';
 import type { DatabaseChecker } from './health/databaseChecker.js';
 import type { Clock } from './lib/clock.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -7,6 +8,7 @@ import { createHealthRouter } from './routes/health.js';
 export interface CreateAppOptions {
   databaseChecker: DatabaseChecker;
   clock?: Clock;
+  authRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions) {
@@ -14,6 +16,10 @@ export function createApp(options: CreateAppOptions) {
 
   app.use(express.json());
   app.use('/api/health', createHealthRouter(options.databaseChecker));
+
+  if (options.authRouter) {
+    app.use('/api/auth', options.authRouter);
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
