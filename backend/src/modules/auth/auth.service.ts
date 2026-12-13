@@ -1,4 +1,4 @@
-import type { Role } from '@prisma/client';
+import type { Role, User } from '@prisma/client';
 import { AppError } from '../../errors/AppError.js';
 import { hashPassword } from '../../lib/password.js';
 import { signAuthToken } from '../../lib/token.js';
@@ -21,6 +21,20 @@ export interface AuthService {
   register(input: RegisterInput): Promise<AuthResult>;
 }
 
+function toPublicUser(user: User): PublicUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
+}
+
+function buildAuthResult(user: User, jwtSecret: string): AuthResult {
+  const token = signAuthToken({ userId: user.id, email: user.email, role: user.role }, jwtSecret);
+  return { token, user: toPublicUser(user) };
+}
+
 export function createAuthService(userRepo: UserRepository, jwtSecret: string): AuthService {
   return {
     async register(input: RegisterInput): Promise<AuthResult> {
@@ -37,20 +51,7 @@ export function createAuthService(userRepo: UserRepository, jwtSecret: string): 
         role: 'USER',
       });
 
-      const token = signAuthToken(
-        { userId: user.id, email: user.email, role: user.role },
-        jwtSecret,
-      );
-
-      return {
-        token,
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        },
-      };
+      return buildAuthResult(user, jwtSecret);
     },
   };
 }
