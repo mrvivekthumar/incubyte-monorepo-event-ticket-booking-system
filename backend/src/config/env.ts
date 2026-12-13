@@ -19,11 +19,16 @@ const envSchema = z.object({
     .string({ required_error: 'DATABASE_URL is required' })
     .trim()
     .min(1, 'DATABASE_URL must not be empty'),
+  JWT_SECRET: z
+    .string({ required_error: 'JWT_SECRET is required' })
+    .trim()
+    .min(16, 'JWT_SECRET must be at least 16 characters'),
 });
 
 export interface AppConfig {
   port: number;
   databaseUrl: string;
+  jwtSecret: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -39,5 +44,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
   return {
     port: parsed.data.PORT,
     databaseUrl: parsed.data.DATABASE_URL,
+    jwtSecret: parsed.data.JWT_SECRET,
   };
 }
