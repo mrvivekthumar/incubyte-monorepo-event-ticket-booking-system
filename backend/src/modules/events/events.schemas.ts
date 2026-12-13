@@ -31,4 +31,15 @@ export const eventBodySchema = z.object({
     .min(0, 'seatsAvailable must be at least 0'),
 });
 
+export const addSeatsSchema = z.object({
+  seats: z
+    .number({
+      required_error: 'seats is required',
+      invalid_type_error: 'seats must be a whole number of at least 1',
+    })
+    .int('seats must be a whole number of at least 1')
+    .min(1, 'seats must be a whole number of at least 1'),
+});
+
 export type CreateEventInput = z.infer<typeof eventBodySchema>;
+export type AddSeatsInput = z.infer<typeof addSeatsSchema>;

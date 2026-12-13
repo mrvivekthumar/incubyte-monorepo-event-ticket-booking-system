@@ -12,6 +12,7 @@ export interface EventRepository {
   create(data: CreateEventInput): Promise<Event>;
   update(id: string, data: CreateEventInput): Promise<Event>;
   deleteIfNoConfirmedBookings(id: string): Promise<DeleteEventOutcome>;
+  incrementSeats(id: string, seats: number): Promise<Event>;
 }
 
 export function createPrismaEventRepository(prisma: PrismaClient): EventRepository {
@@ -83,6 +84,24 @@ export function createPrismaEventRepository(prisma: PrismaClient): EventReposito
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
           return 'HAS_CONFIRMED_BOOKINGS';
+        }
+        throw error;
+      }
+    },
+
+    async incrementSeats(id: string, seats: number): Promise<Event> {
+      try {
+        return await prisma.event.update({
+          where: { id },
+          data: {
+            seatsAvailable: {
+              increment: seats,
+            },
+          },
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+          throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found');
         }
         throw error;
       }

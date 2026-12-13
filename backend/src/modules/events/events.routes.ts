@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { uuidParamSchema } from '../../lib/schemas.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
-import { eventBodySchema } from './events.schemas.js';
+import { addSeatsSchema, eventBodySchema } from './events.schemas.js';
 import type { EventService } from './events.service.js';
 
 export function createEventsRouter(eventService: EventService, jwtSecret: string): Router {
@@ -31,6 +31,13 @@ export function createEventsRouter(eventService: EventService, jwtSecret: string
     const { id } = uuidParamSchema.parse(req.params);
     await eventService.deleteEvent(id);
     res.status(200).json({ message: 'Event deleted' });
+  });
+
+  router.post('/:id/add-seats', requireRole('ADMIN'), async (req, res) => {
+    const { id } = uuidParamSchema.parse(req.params);
+    const { seats } = addSeatsSchema.parse(req.body);
+    const event = await eventService.addSeats(id, seats);
+    res.status(200).json({ event });
   });
 
   return router;

@@ -9,6 +9,7 @@ export interface EventService {
   listUpcomingEvents(): Promise<Event[]>;
   updateEvent(id: string, input: CreateEventInput): Promise<Event>;
   deleteEvent(id: string): Promise<void>;
+  addSeats(id: string, seats: number): Promise<Event>;
 }
 
 export function createEventService(eventRepo: EventRepository, clock: Clock): EventService {
@@ -52,6 +53,10 @@ export function createEventService(eventRepo: EventRepository, clock: Clock): Ev
           'Cannot delete event with confirmed bookings',
         );
       }
+    },
+
+    async addSeats(id: string, seats: number): Promise<Event> {
+      return eventRepo.incrementSeats(id, seats);
     },
   };
 }
