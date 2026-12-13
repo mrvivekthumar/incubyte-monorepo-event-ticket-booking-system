@@ -1,10 +1,16 @@
 import { Router } from 'express';
 import { uuidParamSchema } from '../../lib/schemas.js';
-import { authenticate, requireRole } from '../../middleware/auth.js';
+import { authenticate, requireAuthUser, requireRole } from '../../middleware/auth.js';
+import { bookTicketsSchema } from '../bookings/bookings.schemas.js';
+import type { BookingService } from '../bookings/bookings.service.js';
 import { addSeatsSchema, eventBodySchema, searchEventsQuerySchema } from './events.schemas.js';
 import type { EventService } from './events.service.js';
 
-export function createEventsRouter(eventService: EventService, jwtSecret: string): Router {
+export function createEventsRouter(
+  eventService: EventService,
+  bookingService: BookingService,
+  jwtSecret: string,
+): Router {
   const router = Router();
 
   router.use(authenticate(jwtSecret));
@@ -17,6 +23,12 @@ export function createEventsRouter(eventService: EventService, jwtSecret: string
 
   router.get('/', async (_req, res) => {
     const events = await eventService.listUpcomingEvents();
+    res.status(200).json({ events });
+  });
+
+  router.get('/search', async (req, res) => {
+    const filters = searchEventsQuerySchema.parse(req.query);
+    const events = await eventService.searchEvents(filters);
     res.status(200).json({ events });
   });
 
@@ -40,10 +52,12 @@ export function createEventsRouter(eventService: EventService, jwtSecret: string
     res.status(200).json({ event });
   });
 
-  router.get('/search', async (req, res) => {
-    const filters = searchEventsQuerySchema.parse(req.query);
-    const events = await eventService.searchEvents(filters);
-    res.status(200).json({ events });
+  router.post('/:id/book', requireRole('USER'), async (req, res) => {
+    const { id } = uuidParamSchema.parse(req.params);
+    const { tickets } = bookTicketsSchema.parse(req.body);
+    const { userId } = requireAuthUser(req);
+    const booking = await bookingService.bookTickets(userId, id, tickets);
+    res.status(201).json({ booking });
   });
 
   return router;
