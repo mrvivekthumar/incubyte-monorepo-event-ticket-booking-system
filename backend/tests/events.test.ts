@@ -1,12 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { disconnectPrisma } from '../src/lib/prisma.js';
 import { authHeaderFor } from './helpers/auth.js';
 import { resetDatabase } from './helpers/db.js';
-import { createEvent, createUser } from './helpers/factories.js';
+import { createBooking, createEvent, createUser } from './helpers/factories.js';
 import { createTestApp } from './helpers/testApp.js';
 
-describe('Events API — create & list upcoming', () => {
+describe('Events API', () => {
   const { app, prisma, clock, jwtSecret } = createTestApp('2026-12-20T10:00:00.000Z');
 
   beforeEach(async () => {
@@ -141,6 +142,144 @@ describe('Events API — create & list upcoming', () => {
         sooner.id,
         later.id,
       ]);
+    });
+  });
+
+  describe('PUT /api/events/:id', () => {
+    const updatePayload = {
+      code: 'EVT-UPDATED',
+      name: 'Updated Concert',
+      venue: 'Mumbai Dome',
+      category: 'concert',
+      startsAt: '2026-12-28T19:00:00.000Z',
+      ticketPricePaise: 250000,
+      seatsAvailable: 0,
+    };
+
+    it('rejects non-admin users with 403 FORBIDDEN', async () => {
+      const user = await createUser(prisma, { role: 'USER' });
+      const event = await createEvent(prisma);
+
+      const res = await request(app)
+        .put(`/api/events/${event.id}`)
+        .set('Authorization', authHeaderFor(user, jwtSecret))
+        .send(updatePayload);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('rejects invalid UUID id with 400 VALIDATION_ERROR', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+
+      const res = await request(app)
+        .put('/api/events/not-a-uuid')
+        .set('Authorization', authHeaderFor(admin, jwtSecret))
+        .send(updatePayload);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 404 EVENT_NOT_FOUND when event does not exist', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+
+      const res = await request(app)
+        .put(`/api/events/${randomUUID()}`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret))
+        .send(updatePayload);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('EVENT_NOT_FOUND');
+    });
+
+    it('allows updating an event while keeping its own code (case-insensitive)', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      const event = await createEvent(prisma, { code: 'KEEP-CODE', seatsAvailable: 50 });
+
+      const res = await request(app)
+        .put(`/api/events/${event.id}`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret))
+        .send({ ...updatePayload, code: ' keep-code ' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.event).toMatchObject({
+        id: event.id,
+        code: 'KEEP-CODE',
+        name: 'Updated Concert',
+        seatsAvailable: 0,
+      });
+    });
+
+    it('rejects updating to a code used by another event with 409 EVENT_CODE_TAKEN', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      await createEvent(prisma, { code: 'TAKEN-CODE' });
+      const event = await createEvent(prisma, { code: 'OWN-CODE' });
+
+      const res = await request(app)
+        .put(`/api/events/${event.id}`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret))
+        .send({ ...updatePayload, code: 'taken-code' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EVENT_CODE_TAKEN');
+    });
+  });
+
+  describe('DELETE /api/events/:id', () => {
+    it('rejects non-admin users with 403 FORBIDDEN', async () => {
+      const user = await createUser(prisma, { role: 'USER' });
+      const event = await createEvent(prisma);
+
+      const res = await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set('Authorization', authHeaderFor(user, jwtSecret));
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('returns 404 EVENT_NOT_FOUND when event does not exist', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+
+      const res = await request(app)
+        .delete(`/api/events/${randomUUID()}`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret));
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('EVENT_NOT_FOUND');
+    });
+
+    it('blocks deletion with 409 EVENT_HAS_BOOKINGS when confirmed bookings exist', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      const event = await createEvent(prisma);
+      await createBooking(prisma, { eventId: event.id, status: 'CONFIRMED' });
+
+      const res = await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret));
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EVENT_HAS_BOOKINGS');
+      expect(await prisma.event.findUnique({ where: { id: event.id } })).not.toBeNull();
+    });
+
+    it('deletes an event that has only cancelled bookings (or no bookings)', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      const event = await createEvent(prisma);
+      await createBooking(prisma, {
+        eventId: event.id,
+        status: 'CANCELLED',
+        cancelledAt: new Date('2026-12-20T09:00:00.000Z'),
+      });
+
+      const res = await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret));
+
+      expect(res.status).toBe(200);
+      expect(res.body.message).toBe('Event deleted');
+      expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
     });
   });
 });
