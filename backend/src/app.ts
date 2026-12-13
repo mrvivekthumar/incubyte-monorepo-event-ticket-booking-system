@@ -9,6 +9,7 @@ export interface CreateAppOptions {
   databaseChecker: DatabaseChecker;
   clock?: Clock;
   authRouter?: Router;
+  eventsRouter?: Router;
 }
 
 export function createApp(options: CreateAppOptions) {
@@ -19,6 +20,10 @@ export function createApp(options: CreateAppOptions) {
 
   if (options.authRouter) {
     app.use('/api/auth', options.authRouter);
+  }
+
+  if (options.eventsRouter) {
+    app.use('/api/events', options.eventsRouter);
   }
 
   app.use(notFoundHandler);
