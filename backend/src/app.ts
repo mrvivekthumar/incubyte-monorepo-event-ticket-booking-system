@@ -1,10 +1,12 @@
 import express from 'express';
 import type { DatabaseChecker } from './health/databaseChecker.js';
+import type { Clock } from './lib/clock.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createHealthRouter } from './routes/health.js';
 
 export interface CreateAppOptions {
   databaseChecker: DatabaseChecker;
+  clock?: Clock;
 }
 
 export function createApp(options: CreateAppOptions) {

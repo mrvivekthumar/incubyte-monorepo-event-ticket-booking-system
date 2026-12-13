@@ -5,6 +5,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setupEnv.ts'],
+    globalSetup: ['tests/globalSetup.ts'],
     fileParallelism: false, // all tests share one Postgres test database
     coverage: {
       provider: 'v8',
