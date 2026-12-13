@@ -4,6 +4,9 @@ import { loadConfig } from './config/env.js';
 import { createPrismaDatabaseChecker } from './health/databaseChecker.js';
 import { disconnectPrisma, getPrismaClient } from './lib/prisma.js';
 import { createApp } from './app.js';
+import { createAuthService } from './modules/auth/auth.service.js';
+import { createPrismaUserRepository } from './modules/auth/auth.repository.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 
 dotenv.config();
 
@@ -15,8 +18,11 @@ try {
   process.exit(1);
 }
 
-const databaseChecker = createPrismaDatabaseChecker(getPrismaClient());
-const app = createApp({ databaseChecker, clock: systemClock });
+const prisma = getPrismaClient();
+const databaseChecker = createPrismaDatabaseChecker(prisma);
+const authService = createAuthService(createPrismaUserRepository(prisma), config.jwtSecret);
+const authRouter = createAuthRouter(authService);
+const app = createApp({ databaseChecker, clock: systemClock, authRouter });
 
 const server = app.listen(config.port, () => {
   console.log(`Server listening on port ${config.port}`);
