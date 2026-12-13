@@ -237,4 +237,156 @@ describe('Bookings API — book & list my bookings', () => {
       expect(adminRes.body.bookings).toEqual([]);
     });
   });
+
+  describe('POST /api/bookings/:id/cancel', () => {
+    it('rejects unauthenticated requests with 401 UNAUTHENTICATED', async () => {
+      const booking = await createBooking(prisma);
+
+      const res = await request(app).post(`/api/bookings/${booking.id}/cancel`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    });
+
+    it('rejects invalid booking UUID with 400 VALIDATION_ERROR', async () => {
+      const user = await createUser(prisma);
+
+      const res = await request(app)
+        .post('/api/bookings/not-a-uuid/cancel')
+        .set('Authorization', authHeaderFor(user, jwtSecret));
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 404 BOOKING_NOT_FOUND when booking does not exist', async () => {
+      const user = await createUser(prisma);
+
+      const res = await request(app)
+        .post(`/api/bookings/${randomUUID()}/cancel`)
+        .set('Authorization', authHeaderFor(user, jwtSecret));
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('BOOKING_NOT_FOUND');
+    });
+
+    it('rejects cancelling another user booking with 403 FORBIDDEN without changing seats', async () => {
+      const owner = await createUser(prisma);
+      const otherUser = await createUser(prisma);
+      const event = await createEvent(prisma, {
+        startsAt: new Date('2026-12-25T18:00:00.000Z'),
+        seatsAvailable: 10,
+      });
+      const booking = await createBooking(prisma, {
+        userId: owner.id,
+        eventId: event.id,
+        tickets: 2,
+      });
+
+      const res = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', authHeaderFor(otherUser, jwtSecret));
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+
+      const freshBooking = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+      const freshEvent = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(freshBooking.status).toBe('CONFIRMED');
+      expect(freshEvent.seatsAvailable).toBe(10);
+    });
+
+    it('rejects cancelling at or after event start time with 409 EVENT_ALREADY_STARTED', async () => {
+      const user = await createUser(prisma);
+      const event = await createEvent(prisma, {
+        startsAt: new Date('2026-12-25T18:00:00.000Z'),
+        seatsAvailable: 10,
+      });
+      const booking = await createBooking(prisma, {
+        userId: user.id,
+        eventId: event.id,
+        tickets: 3,
+      });
+
+      clock.set('2026-12-25T18:00:00.000Z');
+
+      const res = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', authHeaderFor(user, jwtSecret));
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EVENT_ALREADY_STARTED');
+
+      const freshBooking = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+      const freshEvent = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(freshBooking.status).toBe('CONFIRMED');
+      expect(freshEvent.seatsAvailable).toBe(10);
+    });
+
+    it('cancels a booking, sets cancelledAt, returns seats, and blocks a second cancel', async () => {
+      const user = await createUser(prisma);
+      const event = await createEvent(prisma, {
+        startsAt: new Date('2026-12-25T18:00:00.000Z'),
+        seatsAvailable: 8,
+      });
+      const booking = await createBooking(prisma, {
+        userId: user.id,
+        eventId: event.id,
+        tickets: 2,
+      });
+
+      clock.set('2026-12-22T12:00:00.000Z');
+
+      const cancelRes = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', authHeaderFor(user, jwtSecret));
+
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.body.booking).toMatchObject({
+        id: booking.id,
+        status: 'CANCELLED',
+        cancelledAt: '2026-12-22T12:00:00.000Z',
+      });
+
+      const freshEvent = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(freshEvent.seatsAvailable).toBe(10);
+
+      const secondCancelRes = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', authHeaderFor(user, jwtSecret));
+
+      expect(secondCancelRes.status).toBe(409);
+      expect(secondCancelRes.body.error.code).toBe('BOOKING_ALREADY_CANCELLED');
+
+      const afterSecond = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(afterSecond.seatsAvailable).toBe(10);
+    });
+
+    it('prevents returning seats twice under concurrent cancel requests', async () => {
+      const user = await createUser(prisma);
+      const event = await createEvent(prisma, {
+        startsAt: new Date('2026-12-25T18:00:00.000Z'),
+        seatsAvailable: 5,
+      });
+      const booking = await createBooking(prisma, {
+        userId: user.id,
+        eventId: event.id,
+        tickets: 4,
+      });
+
+      const [res1, res2] = await Promise.all([
+        request(app)
+          .post(`/api/bookings/${booking.id}/cancel`)
+          .set('Authorization', authHeaderFor(user, jwtSecret)),
+        request(app)
+          .post(`/api/bookings/${booking.id}/cancel`)
+          .set('Authorization', authHeaderFor(user, jwtSecret)),
+      ]);
+
+      expect([res1.status, res2.status].sort((a, b) => a - b)).toEqual([200, 409]);
+
+      const freshEvent = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(freshEvent.seatsAvailable).toBe(9);
+    });
+  });
 });
