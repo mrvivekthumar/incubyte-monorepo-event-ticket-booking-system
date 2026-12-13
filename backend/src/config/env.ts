@@ -23,12 +23,14 @@ const envSchema = z.object({
     .string({ required_error: 'JWT_SECRET is required' })
     .trim()
     .min(16, 'JWT_SECRET must be at least 16 characters'),
+  CORS_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
 });
 
 export interface AppConfig {
   port: number;
   databaseUrl: string;
   jwtSecret: string;
+  corsOrigin: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -45,5 +47,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     port: parsed.data.PORT,
     databaseUrl: parsed.data.DATABASE_URL,
     jwtSecret: parsed.data.JWT_SECRET,
+    corsOrigin: parsed.data.CORS_ORIGIN,
   };
 }

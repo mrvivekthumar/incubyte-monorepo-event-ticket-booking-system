@@ -18,6 +18,7 @@ const app = createAppWithDependencies({
   prisma: getPrismaClient(),
   jwtSecret: config.jwtSecret,
   clock: systemClock,
+  corsOrigin: config.corsOrigin,
 });
 
 const server = app.listen(config.port, () => {
