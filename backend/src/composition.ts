@@ -16,6 +16,7 @@ export interface CompositionOptions {
   prisma: PrismaClient;
   jwtSecret: string;
   clock: Clock;
+  corsOrigin?: string;
 }
 
 export function createAppWithDependencies(options: CompositionOptions) {
@@ -36,6 +37,7 @@ export function createAppWithDependencies(options: CompositionOptions) {
   return createApp({
     databaseChecker,
     clock: options.clock,
+    corsOrigin: options.corsOrigin,
     authRouter,
     eventsRouter,
     bookingsRouter,

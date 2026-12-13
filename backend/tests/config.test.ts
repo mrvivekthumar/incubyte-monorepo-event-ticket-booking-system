@@ -78,6 +78,7 @@ describe('loadConfig', () => {
       port: 8080,
       databaseUrl: VALID_DATABASE_URL,
       jwtSecret: VALID_JWT_SECRET,
+      corsOrigin: 'http://localhost:5173',
     });
   });
 });
