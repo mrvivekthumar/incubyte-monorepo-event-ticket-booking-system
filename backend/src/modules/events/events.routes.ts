@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { uuidParamSchema } from '../../lib/schemas.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
-import { addSeatsSchema, eventBodySchema } from './events.schemas.js';
+import { addSeatsSchema, eventBodySchema, searchEventsQuerySchema } from './events.schemas.js';
 import type { EventService } from './events.service.js';
 
 export function createEventsRouter(eventService: EventService, jwtSecret: string): Router {
@@ -38,6 +38,12 @@ export function createEventsRouter(eventService: EventService, jwtSecret: string
     const { seats } = addSeatsSchema.parse(req.body);
     const event = await eventService.addSeats(id, seats);
     res.status(200).json({ event });
+  });
+
+  router.get('/search', async (req, res) => {
+    const filters = searchEventsQuerySchema.parse(req.query);
+    const events = await eventService.searchEvents(filters);
+    res.status(200).json({ events });
   });
 
   return router;
