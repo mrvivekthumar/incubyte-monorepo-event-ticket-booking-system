@@ -5,6 +5,7 @@ import type { BookingRepository, BookingWithEvent } from './bookings.repository.
 export interface BookingService {
   bookTickets(userId: string, eventId: string, tickets: number): Promise<Booking>;
   getMyBookings(userId: string): Promise<BookingWithEvent[]>;
+  cancelBooking(userId: string, bookingId: string): Promise<Booking>;
 }
 
 export function createBookingService(bookingRepo: BookingRepository, clock: Clock): BookingService {
@@ -20,6 +21,14 @@ export function createBookingService(bookingRepo: BookingRepository, clock: Cloc
 
     async getMyBookings(userId: string): Promise<BookingWithEvent[]> {
       return bookingRepo.findByUserId(userId);
+    },
+
+    async cancelBooking(userId: string, bookingId: string): Promise<Booking> {
+      return bookingRepo.cancelBookingWithSeatReturn({
+        bookingId,
+        userId,
+        now: clock.now(),
+      });
     },
   };
 }
