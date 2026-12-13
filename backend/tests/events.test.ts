@@ -282,4 +282,65 @@ describe('Events API', () => {
       expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
     });
   });
+
+  describe('POST /api/events/:id/add-seats', () => {
+    it('rejects non-admin users with 403 FORBIDDEN', async () => {
+      const user = await createUser(prisma, { role: 'USER' });
+      const event = await createEvent(prisma, { seatsAvailable: 10 });
+
+      const res = await request(app)
+        .post(`/api/events/${event.id}/add-seats`)
+        .set('Authorization', authHeaderFor(user, jwtSecret))
+        .send({ seats: 50 });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('rejects non-positive, decimal, or non-numeric seats without changing DB seats', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      const event = await createEvent(prisma, { seatsAvailable: 10 });
+
+      for (const badSeats of [0, -5, 2.5, '50']) {
+        const res = await request(app)
+          .post(`/api/events/${event.id}/add-seats`)
+          .set('Authorization', authHeaderFor(admin, jwtSecret))
+          .send({ seats: badSeats });
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+
+      const fresh = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(fresh.seatsAvailable).toBe(10);
+    });
+
+    it('returns 404 EVENT_NOT_FOUND when event does not exist', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+
+      const res = await request(app)
+        .post(`/api/events/${randomUUID()}/add-seats`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret))
+        .send({ seats: 25 });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('EVENT_NOT_FOUND');
+    });
+
+    it('atomically increments seatsAvailable and returns 200', async () => {
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      const event = await createEvent(prisma, { seatsAvailable: 10 });
+
+      const res = await request(app)
+        .post(`/api/events/${event.id}/add-seats`)
+        .set('Authorization', authHeaderFor(admin, jwtSecret))
+        .send({ seats: 50 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.event.seatsAvailable).toBe(60);
+
+      const fresh = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(fresh.seatsAvailable).toBe(60);
+    });
+  });
 });
